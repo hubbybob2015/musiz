@@ -1,0 +1,29 @@
+{
+  "name": "musiz",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Free music player: GitHub stores songs, Vercel deploys the web app.",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "scan": "node scripts/scan-songs.mjs",
+    "sources": "node scripts/gen-sources.mjs",
+    "prepare-data": "node scripts/scan-songs.mjs && node scripts/gen-sources.mjs",
+    "hooks": "node scripts/install-hooks.mjs",
+    "postinstall": "node scripts/install-hooks.mjs",
+    "predev": "npm run prepare-data",
+    "prebuild": "npm run prepare-data",
+    "lint": "next lint"
+  },
+  "dependencies": {
+    "next": "^15.0.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "20.17.6",
+    "@types/react": "19.3.4",
+    "typescript": "5.8.2"
+  }
+}

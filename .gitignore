@@ -1,0 +1,10 @@
+node_modules
+.next
+out
+.DS_Store
+Thumbs.db
+*.log
+.env*.local
+.vercel
+.unused-backup
+tsconfig.tsbuildinfo

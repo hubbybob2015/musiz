@@ -1,0 +1,15 @@
+{
+  "name": "MUSIZ",
+  "short_name": "MUSIZ",
+  "description": "GitHub 存储歌曲、Vercel 部署的在线音乐播放器",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0a0b0f",
+  "theme_color": "#0a0b0f",
+  "orientation": "portrait",
+  "icons": [
+    { "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "/apple-touch-icon.png", "sizes": "180x180", "type": "image/png" }
+  ]
+}

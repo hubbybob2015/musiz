@@ -1,0 +1,1386 @@
+﻿:root {
+  --bg: #0a0b0f;
+  --bg-soft: #14161d;
+  --card: rgba(255, 255, 255, 0.045);
+  --card-hover: rgba(255, 255, 255, 0.08);
+  --border: rgba(255, 255, 255, 0.09);
+  --text: #f4f5f8;
+  --text-dim: #9aa0af;
+  --accent: #45e0b0;
+  --accent-2: #6f8bff;
+  --accent-contrast: #06130f;
+  --shadow: 0 18px 60px rgba(0, 0, 0, 0.55);
+  --blur: saturate(160%) blur(22px);
+  color-scheme: dark;
+}
+
+[data-theme="light"] {
+  --bg: #f4f2ee;
+  --bg-soft: #ffffff;
+  --card: rgba(255, 255, 255, 0.72);
+  --card-hover: rgba(255, 255, 255, 0.95);
+  --border: rgba(20, 20, 30, 0.08);
+  --text: #16181d;
+  --text-dim: #6b7080;
+  --accent: #0f9f7a;
+  --accent-2: #4a63e0;
+  --accent-contrast: #ffffff;
+  --shadow: 0 16px 44px rgba(30, 30, 50, 0.12);
+  color-scheme: light;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  overflow-x: hidden;
+  background: var(--bg);
+  color: var(--text);
+  font-family: ui-sans-serif, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+  -webkit-font-smoothing: antialiased;
+  transition: background 0.35s ease, color 0.35s ease;
+}
+
+body::before {
+  content: "";
+  position: fixed;
+  inset: -20% -10% auto -10%;
+  height: 70vh;
+  background:
+    radial-gradient(closest-side at 25% 30%, color-mix(in srgb, var(--accent) 26%, transparent), transparent),
+    radial-gradient(closest-side at 75% 20%, color-mix(in srgb, var(--accent-2) 24%, transparent), transparent);
+  filter: blur(50px);
+  pointer-events: none;
+  z-index: 0;
+}
+
+[data-theme="light"] body::before { opacity: 0.55; }
+
+button { font: inherit; color: inherit; cursor: pointer; }
+a { color: inherit; }
+
+.app {
+  position: relative;
+  z-index: 1;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 22px clamp(14px, 3vw, 36px) 0;
+}
+
+/* ---------- 顶栏 ---------- */
+.topbar {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding-bottom: 20px;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  font-size: 15px;
+}
+
+.brand-mark {
+  width: 32px; height: 32px;
+  border-radius: 10px;
+  display: grid; place-items: center;
+  background: linear-gradient(140deg, var(--accent), var(--accent-2));
+  color: #06130f;
+  font-size: 16px;
+  box-shadow: 0 6px 18px color-mix(in srgb, var(--accent) 40%, transparent);
+}
+
+.search {
+  margin-left: auto;
+  display: flex; align-items: center; gap: 8px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 8px 14px;
+  backdrop-filter: var(--blur);
+  max-width: 320px;
+  flex: 1;
+  min-width: 120px;
+}
+.search input {
+  border: 0; outline: 0; background: transparent;
+  color: var(--text); width: 100%; font-size: 14px;
+}
+.search input::placeholder { color: var(--text-dim); }
+
+.icon-btn {
+  width: 38px; height: 38px;
+  display: grid; place-items: center;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  backdrop-filter: var(--blur);
+  transition: background 0.2s, transform 0.15s;
+  flex: none;
+}
+.icon-btn:hover { background: var(--card-hover); }
+.icon-btn:active { transform: scale(0.94); }
+
+/* ---------- 主体两栏 ---------- */
+.main {
+  /* 吃掉顶栏之外的全部剩余高度，歌词面板才能在里面自适应 */
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 26px;
+  /* 底部播放条是 fixed 定位，这里用它的真实高度预留空间，避免遮住内容 */
+  padding-bottom: calc(var(--player-h, 96px) + 32px);
+}
+
+/* 宽屏两栏：不论高度都在两侧，避免歌词区被挤出屏幕 */
+@media (min-width: 900px) {
+  .main {
+    grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
+    align-items: stretch;
+    padding-bottom: calc(var(--player-h, 96px) + 28px);
+  }
+}
+
+/* 视口较矮时，把歌词框压到剩余高度内，保证播放中高亮的行始终在可见区域 */
+@media (max-height: 760px) {
+  .lyr {
+    max-height: min(320px, calc(100dvh - var(--player-h, 96px) - 260px));
+  }
+}
+
+.stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 16px;
+  text-align: center;
+  min-height: 0;
+  min-width: 0;
+  /* 舞台高度严格限制在「视口 - 顶栏 - 播放条」内，内部各块共享这块空间 */
+  height: calc(100dvh - var(--player-h, 96px) - 112px);
+  max-height: calc(100dvh - var(--player-h, 96px) - 112px);
+  overflow: hidden;
+}
+.stage > * { flex: 0 0 auto; }
+/* 歌词面板占据舞台剩余高度，自行内部滚动，不会把播放条顶掉 */
+.stage > .lyrics-sheet {
+  flex: 1 1 0;
+  min-height: 0;
+  max-height: none;
+}
+/* 矮屏：封面、律动条一起收，把空间让给歌词 */
+@media (max-height: 760px) {
+  .stage { gap: 8px; }
+  .stage .cover-wrap { width: 96px; height: 96px; }
+  .stage .now-title { font-size: 18px; }
+  .viz-box { grid-template-rows: 118px auto; }
+  .lyrics-sheet .lyr { padding: 32px 8px; }
+}
+/* 矮屏时律动条也收一点，给歌词让位置 */
+@media (max-height: 760px) {
+  .stage { gap: 10px; }
+  .viz-box { grid-template-rows: 132px auto; }
+  .lyrics-sheet .lyr { padding: 44px 8px; }
+}
+.lyrics-sheet { display: flex; flex-direction: column; min-height: 0; }
+
+.cover-wrap {
+  position: relative;
+  width: min(136px, 36vw);
+  flex: none;
+  aspect-ratio: 1;
+  border-radius: 14px;
+  overflow: hidden;
+  box-shadow: var(--shadow);
+  border: 1px solid var(--border);
+  background: var(--bg-soft);
+}
+.cover-wrap img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+.cover-fallback {
+  width: 100%; height: 100%;
+  display: grid; place-items: center;
+  background:
+    radial-gradient(circle at 30% 25%, color-mix(in srgb, var(--accent) 55%, transparent), transparent 60%),
+    radial-gradient(circle at 75% 80%, color-mix(in srgb, var(--accent-2) 55%, transparent), transparent 60%),
+    var(--bg-soft);
+  font-size: 44px; font-weight: 800;
+  color: color-mix(in srgb, var(--text) 70%, transparent);
+  letter-spacing: -0.04em;
+}
+
+.spinning .cover-wrap { animation: breathe 5s ease-in-out infinite; }
+@keyframes breathe {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.015); }
+}
+
+.now-title {
+  margin: 0;
+  font-size: clamp(20px, 3.4vw, 26px);
+  line-height: 1.25;
+  font-weight: 750;
+}
+.now-sub {
+  margin: 6px 0 0;
+  color: var(--text-dim);
+  font-size: 14px;
+}
+
+
+/* ============ 律动条 Visualizer（彩色版） ============ */
+.viz {
+  --viz-w: min(94vw, 620px);
+  width: var(--viz-w);
+  height: 150px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 4px auto 0;
+  /* 整条轨道的色相缓慢漂移，颜色会不停流动 */
+  animation: hueSpin 14s linear infinite;
+  mask-image: linear-gradient(to right, transparent, #000 5%, #000 95%, transparent);
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 5%, #000 95%, transparent);
+}
+.viz.paused { animation-play-state: paused; }
+@keyframes hueSpin {
+  from { filter: hue-rotate(0deg); }
+  to { filter: hue-rotate(360deg); }
+}
+
+.viz-track {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: 100%;
+  height: 100%;
+  /* 3D 倾斜会让柱子上沿超出容器，这里留出空间避免被裁 */
+  padding: 12px 0;
+  box-sizing: border-box;
+}
+
+.viz-bar {
+  flex: 1 1 0;
+  min-width: 3px;
+  max-width: 10px;
+  border-radius: 99px;
+  height: calc(var(--h) * 100%);
+  /* 每根柱子自己的色相 × 柱子内部再拉一段渐变 = 彩色 */
+  background: linear-gradient(
+    to top,
+    hsl(var(--hue) 95% 52%),
+    hsl(calc(var(--hue) + 40) 100% 66%) 55%,
+    hsl(calc(var(--hue) + 70) 100% 80%)
+  );
+  box-shadow:
+    0 0 10px hsl(var(--hue) 100% 60% / 0.55),
+    0 0 26px hsl(var(--hue) 100% 55% / 0.28);
+  transform-origin: center;
+  transition: opacity 0.4s ease;
+  animation-name: vizA;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+  animation-play-state: paused;
+  opacity: 0.4;
+  filter: saturate(1.1);
+}
+.viz.playing .viz-bar { animation-play-state: running; opacity: 1; }
+
+@keyframes vizA {
+  0%, 100% { height: calc(var(--h) * 28%); }
+  50% { height: calc(var(--h) * 100%); }
+}
+
+/* 1 彩虹律动 —— 彩色圆头柱阵，强辉光 */
+.viz-bars .viz-track { gap: 4px; align-items: flex-end; }
+.viz-bars .viz-bar { max-width: 9px; }
+
+/* 2 对称镜像 —— 上下对称、颜色上下呼应 */
+.viz-mirror .viz-track { align-items: center; }
+.viz-mirror .viz-bar {
+  height: 132px;
+  background: linear-gradient(
+    to bottom,
+    hsl(var(--hue) 100% 68%) 0 46%,
+    hsl(calc(var(--hue) + 180) 100% 60% / 0.15) 46% 54%,
+    hsl(calc(var(--hue) + 180) 100% 68%) 54% 100%
+  );
+  animation-name: vizMirror;
+}
+@keyframes vizMirror {
+  0%, 100% { transform: scaleY(calc(var(--h) * 0.3)); opacity: 0.65; }
+  50% { transform: scaleY(calc(var(--h) * 1)); opacity: 1; }
+}
+
+/* 3 正弦波浪 —— 霓虹圆点连成流动的波 */
+.viz-wave .viz-track { gap: 0; align-items: center; }
+.viz-wave .viz-bar {
+  max-width: none;
+  height: 14px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fff, hsl(var(--hue) 100% 62%) 55%, hsl(var(--hue) 100% 45%));
+  box-shadow: 0 0 18px hsl(var(--hue) 100% 62%), 0 0 40px hsl(var(--hue) 100% 55% / 0.6);
+  animation-name: vizWave;
+}
+@keyframes vizWave {
+  0% { transform: translateY(0) scale(0.55); }
+  25% { transform: translateY(calc(var(--lift) * -1.6)) scale(1); }
+  50% { transform: translateY(0) scale(0.55); }
+  75% { transform: translateY(calc(var(--lift) * 1.6)) scale(1); }
+  100% { transform: translateY(0) scale(0.55); }
+}
+
+/* 4 跳跃圆点 —— 彩虹音符弹跳 */
+.viz-dots .viz-track { gap: 10px; align-items: flex-end; }
+.viz-dots .viz-bar {
+  max-width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 32% 28%, #fff 0 12%, hsl(var(--hue) 100% 62%) 45%, hsl(calc(var(--hue) + 40) 95% 48%));
+  box-shadow: 0 0 20px hsl(var(--hue) 100% 60% / 0.8);
+  animation-name: vizDots;
+}
+@keyframes vizDots {
+  0%, 100% { transform: translateY(0) scale(0.8); }
+  50% { transform: translateY(calc(var(--lift) * -2.6)) scale(1.08); }
+}
+
+/* 5 阶梯方块 —— 彩色像素阶梯 */
+.viz-blocks .viz-track { gap: 5px; align-items: flex-end; }
+.viz-blocks .viz-bar {
+  max-width: 12px;
+  border-radius: 3px;
+  background: repeating-linear-gradient(
+    to top,
+    hsl(var(--hue) 100% 62%) 0 8px,
+    transparent 8px 12px
+  );
+  box-shadow: none;
+  animation-name: vizBlocks;
+  animation-timing-function: steps(4, end);
+}
+@keyframes vizBlocks {
+  0% { height: 16%; }
+  33% { height: 56%; }
+  66% { height: 100%; }
+  100% { height: 32%; }
+}
+
+/* 6 环形扩散 —— 彩色光束向外辐射 */
+.viz-radial {
+  position: relative;
+  width: 210px;
+  height: 210px;
+}
+.viz-radial::before {
+  content: "";
+  position: absolute;
+  left: 50%; top: 50%;
+  width: 34px; height: 34px;
+  margin: -17px 0 0 -17px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #fff, hsl(var(--hue, 200) 100% 65%) 35%, transparent 72%);
+  box-shadow: 0 0 40px hsl(var(--hue, 200) 100% 60%), 0 0 80px hsl(var(--hue, 200) 100% 55% / 0.5);
+  animation: radialCore 1.6s ease-in-out infinite;
+}
+.viz.paused .viz-radial::before { animation-play-state: paused; opacity: 0.5; }
+@keyframes radialCore {
+  0%, 100% { transform: scale(0.8); }
+  50% { transform: scale(1.2); }
+}
+.viz-radial-bar {
+  position: absolute;
+  left: 50%; top: 50%;
+  width: 4px;
+  height: 40px;
+  margin-left: -2px;
+  margin-top: -20px;
+  border-radius: 99px;
+  background: linear-gradient(to top, hsl(calc(var(--hue) + 40) 95% 50%), hsl(var(--hue) 100% 68%));
+  box-shadow: 0 0 12px hsl(var(--hue) 100% 60% / 0.8);
+  animation-name: radialBar;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+  animation-play-state: paused;
+  opacity: 0.4;
+}
+.viz.playing .viz-radial-bar { animation-play-state: running; opacity: 1; }
+@keyframes radialBar {
+  0%, 100% { transform: rotate(var(--rot)) translateY(-14px) scaleY(0.5); opacity: 0.6; }
+  50% { transform: rotate(var(--rot)) translateY(-52px) scaleY(1.4); opacity: 1; }
+}
+
+/* 7 极简细线 —— 彩色细线，克制 */
+.viz-line .viz-track { gap: 3px; }
+.viz-line .viz-bar {
+  max-width: 3px;
+  border-radius: 1.5px;
+  background: hsl(var(--hue) 100% 68%);
+  box-shadow: 0 0 8px hsl(var(--hue) 100% 60% / 0.6);
+  opacity: 0.3;
+  animation-name: vizLine;
+}
+.viz-line.playing .viz-bar { opacity: 0.9; }
+@keyframes vizLine {
+  0%, 100% { height: 10%; opacity: 0.3; }
+  50% { height: calc(var(--h) * 82%); opacity: 1; }
+}
+
+/* 8 阶梯攀升 —— 彩虹梯形波 */
+.viz-stairs .viz-track { align-items: flex-end; gap: 0; }
+.viz-stairs .viz-bar {
+  max-width: none;
+  border-radius: 0;
+  height: calc((var(--h) * 0.5 + 0.28) * 100%);
+  background: linear-gradient(to top, hsl(var(--hue) 100% 40% / 0.15), hsl(var(--hue) 100% 65%));
+  box-shadow: 0 -6px 22px hsl(var(--hue) 100% 60% / 0.55);
+  filter: blur(0.2px);
+  animation-name: vizStairs;
+  animation-timing-function: steps(3, end);
+}
+@keyframes vizStairs {
+  0% { height: 20%; opacity: 0.55; }
+  50% { height: 72%; opacity: 1; }
+  100% { height: 36%; opacity: 0.72; }
+}
+
+/* 9 双轨对唱 —— 上下两条彩虹色带 */
+.viz-dual .viz-track {
+  flex-wrap: wrap;
+  align-content: space-evenly;
+  gap: 10px 0;
+}
+.viz-dual .viz-bar {
+  flex: 1 1 calc(100% / 34);
+  max-width: none;
+  height: 26px;
+  border-radius: 4px;
+  background: linear-gradient(120deg, hsl(var(--hue) 100% 62%), hsl(calc(var(--hue) + 50) 100% 70%));
+  box-shadow: 0 0 14px hsl(var(--hue) 100% 60% / 0.6);
+  animation-name: vizDualTop;
+  transform-origin: left center;
+}
+.viz-dual .viz-bar:nth-child(n + 18) {
+  background: linear-gradient(120deg, hsl(calc(var(--hue) + 180) 100% 62%), hsl(calc(var(--hue) + 220) 100% 72%));
+  animation-name: vizDualBottom;
+  transform-origin: right center;
+}
+@keyframes vizDualTop {
+  0%, 100% { transform: scaleX(calc(var(--h) * 0.45)); opacity: 0.6; }
+  50% { transform: scaleX(1); opacity: 1; }
+}
+@keyframes vizDualBottom {
+  0%, 100% { transform: scaleX(calc(var(--h) * 0.45)); opacity: 0.6; }
+  50% { transform: scaleX(1); opacity: 1; }
+}
+
+/* 10 3D 立方柱 —— 正面 + 顶面 + 侧面，真正的立体柱 */
+.viz-cube { perspective: 720px; }
+.viz-cube .viz-track {
+  align-items: flex-end;
+  gap: 6px;
+  transform: rotateX(16deg);
+  transform-style: preserve-3d;
+}
+.viz-cube .viz-bar {
+  position: relative;
+  max-width: 20px;
+  border-radius: 2px;
+  background: linear-gradient(to top, hsl(var(--hue) 90% 45%), hsl(calc(var(--hue) + 30) 100% 72%));
+  box-shadow:
+    inset 0 0 12px hsl(var(--hue) 100% 75% / 0.7),
+    0 0 18px hsl(var(--hue) 100% 60% / 0.6);
+  animation-name: vizCube;
+}
+/* 顶面：一块平行四边形亮面 */
+.viz-cube .viz-bar::before {
+  content: "";
+  position: absolute;
+  left: 0; right: 0;
+  top: -7px;
+  height: 7px;
+  transform: skewX(-40deg);
+  background: hsl(calc(var(--hue) + 55) 100% 84%);
+  box-shadow: 0 0 10px hsl(var(--hue) 100% 75% / 0.8);
+}
+/* 侧面：右侧暗面 */
+.viz-cube .viz-bar::after {
+  content: "";
+  position: absolute;
+  right: -6px; top: -7px; bottom: 0;
+  width: 6px;
+  transform: skewY(-40deg);
+  background: hsl(calc(var(--hue) + 10) 85% 38%);
+}
+@keyframes vizCube {
+  0%, 100% { height: calc(var(--h) * 22%); }
+  50% { height: calc(var(--h) * 94%); }
+}
+
+/* 11 3D 隧道 —— 透视景深，后排更暗更小，形成隧道纵深 */
+.viz-tunnel { perspective: 900px; perspective-origin: 50% 65%; }
+.viz-tunnel .viz-track {
+  align-items: flex-end;
+  gap: 6px;
+  transform: rotateX(26deg);
+  transform-style: preserve-3d;
+}
+.viz-tunnel .viz-bar {
+  max-width: 16px;
+  border-radius: 3px;
+  background: linear-gradient(to top, hsl(var(--hue) 100% 50% / 0.25), hsl(var(--hue) 100% 70%));
+  box-shadow: 0 0 16px hsl(var(--hue) 100% 60% / 0.6);
+  animation-name: vizTunnel;
+}
+/* 远近三层交错排列，产生纵深错落感 */
+.viz-tunnel .viz-bar:nth-child(3n) {
+  transform: translateZ(-60px) translateY(6px);
+  opacity: 0.45;
+  filter: saturate(0.8);
+}
+.viz-tunnel .viz-bar:nth-child(3n + 1) {
+  transform: translateZ(30px);
+  opacity: 1;
+}
+.viz-tunnel .viz-bar:nth-child(3n + 2) {
+  transform: translateZ(-16px) translateY(3px);
+  opacity: 0.72;
+}
+@keyframes vizTunnel {
+  0%, 100% { height: calc(var(--h) * 24%); }
+  50% { height: calc(var(--h) * 92%); }
+}
+
+/* 12 3D 环绕 —— 倾斜的立体光环，缓慢旋转 */
+.viz-ring3d {
+  perspective: 900px;
+  perspective-origin: 50% 50%;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: visible;
+}
+.viz-ring3d-turn {
+  position: relative;
+  width: 1px;
+  height: 1px;
+  transform-style: preserve-3d;
+  animation: ringSpin 24s linear infinite;
+}
+@keyframes ringSpin {
+  from { transform: rotateX(62deg) rotateZ(0deg); }
+  to { transform: rotateX(62deg) rotateZ(360deg); }
+}
+.viz.paused .viz-ring3d-turn { animation-play-state: paused; }
+/* 每根柱子在圆周上占一个位置，从内圈向外长，形成环形声浪 */
+.viz-ring3d-bar {
+  position: absolute;
+  left: 0; top: 0;
+  width: 10px;
+  height: calc(30px + var(--h) * 46px);
+  margin-left: -5px;
+  margin-top: -15px;
+  border-radius: 3px;
+  background: linear-gradient(to top, hsl(var(--hue) 100% 50%), hsl(calc(var(--hue) + 45) 100% 80%));
+  box-shadow: 0 0 16px hsl(var(--hue) 100% 62% / 0.85);
+  /* 先转到圆周位置，再沿半径向外推移，最后按半径方向伸缩 */
+  animation-name: ring3dBar;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+  animation-play-state: paused;
+  opacity: 0.65;
+}
+.viz.playing .viz-ring3d-bar { animation-play-state: running; opacity: 1; }
+@keyframes ring3dBar {
+  0%, 100% { transform: rotate(var(--rot)) translateX(72px) scaleY(0.5); }
+  50% { transform: rotate(var(--rot)) translateX(72px) scaleY(1.35); }
+}
+/* 中心发光核（不参与旋转） */
+.viz-ring3d::after {
+  content: "";
+  position: absolute;
+  left: 50%; top: 50%;
+  width: 76px; height: 34px;
+  margin: -17px 0 0 -38px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse, #fff 0 12%, hsl(280 100% 72% / 0.9) 38%, transparent 72%);
+  filter: blur(2px);
+  box-shadow: 0 0 60px hsl(280 100% 70% / 0.75);
+  animation: ringCore 2.2s ease-in-out infinite;
+  pointer-events: none;
+}
+@keyframes ringCore {
+  0%, 100% { transform: scale(0.88); opacity: 0.8; }
+  50% { transform: scale(1.1); opacity: 1; }
+}
+
+/* 13 粒子星尘 —— 彩色光点漂浮、闪烁、汇聚 */
+.viz-particles {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+.viz-nebula {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(circle at 30% 40%, hsl(200 100% 60% / 0.16), transparent 45%),
+    radial-gradient(circle at 72% 62%, hsl(300 100% 62% / 0.16), transparent 45%),
+    radial-gradient(circle at 50% 50%, hsl(160 100% 55% / 0.1), transparent 60%);
+  animation: nebulaDrift 12s ease-in-out infinite;
+  filter: blur(6px);
+}
+@keyframes nebulaDrift {
+  0%, 100% { transform: scale(1) rotate(0deg); opacity: 0.9; }
+  50% { transform: scale(1.12) rotate(8deg); opacity: 1; }
+}
+.viz-particle {
+  position: absolute;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 32%, #fff, hsl(var(--hue) 100% 65%) 50%, hsl(var(--hue) 100% 45%));
+  box-shadow: 0 0 12px hsl(var(--hue) 100% 62%), 0 0 30px hsl(var(--hue) 100% 60% / 0.55);
+  animation-name: particleFloat;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+  animation-play-state: paused;
+  opacity: 0.25;
+  transform: translate(-50%, -50%);
+}
+.viz.playing .viz-particle { animation-play-state: running; opacity: 1; }
+@keyframes particleFloat {
+  0% { transform: translate(-50%, -50%) translate(0, 0) scale(0.5); opacity: 0.2; }
+  35% { transform: translate(-50%, -50%) translate(10px, -16px) scale(1.25); opacity: 1; }
+  70% { transform: translate(-50%, -50%) translate(-12px, -30px) scale(0.85); opacity: 0.7; }
+  100% { transform: translate(-50%, -50%) translate(4px, -48px) scale(0.4); opacity: 0; }
+}
+
+/* 14 光辐射 —— 多道彩色光束从底部中心扇形扫出 */
+.viz-beams {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+.viz-beam-core {
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  width: 300px;
+  height: 300px;
+  margin: -150px 0 0 -150px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #fff 0 6%, hsl(190 100% 74% / 0.6) 22%, hsl(280 100% 66% / 0.22) 44%, transparent 68%);
+  box-shadow: 0 0 80px hsl(200 100% 66% / 0.55);
+  animation: beamCorePulse 2s ease-in-out infinite;
+}
+.viz.paused .viz-beam-core { animation-play-state: paused; }
+@keyframes beamCorePulse {
+  0%, 100% { transform: scale(0.9); opacity: 0.75; }
+  50% { transform: scale(1.08); opacity: 1; }
+}
+.viz-beam {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: 64px;
+  height: 100%;
+  margin-left: -32px;
+  transform-origin: center bottom;
+  background: linear-gradient(
+    to top,
+    hsl(var(--hue) 100% 78% / 0.95) 0%,
+    hsl(var(--hue) 100% 68% / 0.55) 35%,
+    hsl(calc(var(--hue) + 25) 100% 70% / 0.12) 70%,
+    transparent 100%
+  );
+  clip-path: polygon(45% 100%, 55% 100%, 100% 0, 0 0);
+  filter: blur(3px);
+  animation-name: beamSweep;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+  animation-play-state: paused;
+  opacity: 0.3;
+}
+.viz.playing .viz-beam { animation-play-state: running; opacity: 1; }
+@keyframes beamSweep {
+  /* 每道光束围绕底部中心在 -70° ~ +70° 间摆动 */
+  0%, 100% { transform: rotate(var(--ang)) scaleY(0.55); opacity: 0.45; }
+  50% { transform: rotate(var(--ang)) scaleY(0.85); opacity: 1; }
+}
+
+/* 15 流动线条 —— 彩色流线在空间中穿梭 */
+.viz-streak {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  mask-image: linear-gradient(to right, transparent, #000 12%, #000 88%, transparent);
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 12%, #000 88%, transparent);
+}
+.viz-streak-line {
+  position: absolute;
+  left: -60%;
+  height: 2px;
+  border-radius: 99px;
+  background: linear-gradient(to right, transparent, hsl(var(--hue) 100% 68%), transparent);
+  box-shadow: 0 0 10px hsl(var(--hue) 100% 62% / 0.8), 0 0 24px hsl(var(--hue) 100% 60% / 0.4);
+  animation-name: streakRun;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  animation-play-state: paused;
+}
+.viz-streak-line:nth-child(even) {
+  height: 1px;
+  animation-direction: reverse;
+}
+.viz.playing .viz-streak-line { animation-play-state: running; }
+.viz.paused .viz-streak-line { opacity: 0.12; }
+@keyframes streakRun {
+  0% { left: -70%; opacity: 0; }
+  15% { opacity: 1; }
+  85% { opacity: 1; }
+  100% { left: 110%; opacity: 0; }
+}
+
+/* 16 星际穿越 —— 星流从中心向四周飞驰，纵深错觉 */
+.viz-space {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 50% 50%, hsl(250 70% 20% / 0.75), transparent 68%),
+    radial-gradient(circle at 50% 50%, hsl(280 100% 65% / 0.22), transparent 55%);
+  border-radius: 16px;
+  border: 1px solid var(--border);
+}
+[data-theme="light"] .viz-space {
+  background:
+    radial-gradient(ellipse at 50% 50%, hsl(250 80% 88% / 0.85), transparent 70%),
+    radial-gradient(circle at 50% 50%, hsl(280 100% 70% / 0.22), transparent 55%);
+}
+.viz-space-core {
+  position: absolute;
+  left: 50%; top: 50%;
+  width: 12px; height: 12px;
+  margin: -6px 0 0 -6px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #fff, hsl(190 100% 70%) 45%, transparent 75%);
+  box-shadow: 0 0 24px hsl(190 100% 65%), 0 0 60px hsl(280 100% 65% / 0.7);
+  animation: spacePulse 1.8s ease-in-out infinite;
+}
+@keyframes spacePulse {
+  0%, 100% { transform: scale(0.85); opacity: 0.85; }
+  50% { transform: scale(1.25); opacity: 1; }
+}
+.viz-star {
+  position: absolute;
+  left: 50%; top: 50%;
+  width: 4px;
+  height: 4px;
+  margin: -2px 0 0 -2px;
+  border-radius: 50%;
+  background: hsl(var(--hue) 100% 88%);
+  box-shadow: 0 0 10px hsl(var(--hue) 100% 74%), 0 0 24px hsl(var(--hue) 100% 66% / 0.8);
+  animation-name: starFly;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  animation-play-state: paused;
+}
+.viz.playing .viz-star { animation-play-state: running; }
+/* 拖尾：用 :after 拉出一条朝外的光条 */
+.viz-star::after {
+  content: "";
+  position: absolute;
+  left: 50%; top: 50%;
+  width: 26px;
+  height: 1.5px;
+  margin-top: -0.75px;
+  border-radius: 99px;
+  transform-origin: left center;
+  transform: rotate(calc(var(--rot-z) + 180deg));
+  background: linear-gradient(to left, hsl(var(--hue) 100% 78% / 0.9), transparent);
+  opacity: 0.85;
+}
+@keyframes starFly {
+  0% { transform: translate(0, 0) scale(0.2); opacity: 0; }
+  15% { opacity: 1; }
+  85% { opacity: 1; }
+  100% { transform: translate(var(--dx), var(--dy)) scale(1.8); opacity: 0; }
+}
+
+.viz-spectrum {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 3px;
+  width: 100%;
+  height: 100%;
+  padding: 14px 0;
+  box-sizing: border-box;
+}
+.viz-spec-bar {
+  flex: 1 1 0;
+  min-width: 3px;
+  max-width: 10px;
+  border-radius: 99px 99px 3px 3px;
+  /* 用父容器固定高度做基准，避免百分比在 flex 列里被压扁 */
+  height: max(4px, calc(var(--v, 0.06) * 160px));
+  background: linear-gradient(to top, hsl(var(--hue) 100% 45%), hsl(calc(var(--hue) + 45) 100% 72%));
+  box-shadow: 0 0 12px hsl(var(--hue) 100% 60% / 0.6);
+  transition: height 0.08s linear;
+  opacity: 0.95;
+}
+.viz.paused .viz-spec-bar { opacity: 0.35; }
+
+/* 主舞台上的律动条要更大更醒目 */
+.stage .viz {
+  --viz-w: min(96vw, 640px);
+  height: 168px;
+  margin-top: 6px;
+  flex: none;
+  width: var(--viz-w);
+}
+.stage .viz-radial, .stage .viz-ring3d { transform: scale(1.12); }
+
+.viz-caption {
+  font-size: 11px;
+  color: var(--text-dim);
+  letter-spacing: 0.08em;
+  margin-top: 2px;
+}
+.viz-caption b { color: var(--accent); font-weight: 600; }
+
+/* ---------- 歌词 ---------- */
+.lyrics-sheet {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1 1 auto;
+  width: 100%;
+  max-width: 640px;
+}
+.lyr-head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin: 4px 0 8px;
+  font-size: 13px;
+  flex: none;
+}
+.lyr-head strong {
+  font-size: 13px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.lyr-head span {
+  color: var(--text-dim);
+  font-size: 11px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lyr {
+  position: relative;
+  /* 占满剩余高度，并随视口收缩，永远不会盖到播放条上 */
+  flex: 1 1 auto;
+  min-height: 120px;
+  max-height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 60px 8px;
+  border-radius: 16px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  backdrop-filter: var(--blur);
+  text-align: center;
+  scrollbar-width: none;
+  mask-image: linear-gradient(to bottom, transparent, #000 22%, #000 78%, transparent);
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 22%, #000 78%, transparent);
+}
+.lyr::-webkit-scrollbar { display: none; }
+.lyr-inner { display: grid; gap: 14px; }
+
+.lyr-line {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--text-dim);
+  transition: color 0.25s ease, transform 0.25s ease, opacity 0.25s ease;
+  opacity: 0.55;
+  transform: scale(0.97);
+  padding: 2px 6px;
+  border-radius: 8px;
+}
+.lyr-line.seekable { cursor: pointer; }
+.lyr-line.seekable:hover { color: var(--text); background: var(--card-hover); }
+.lyr-line.on {
+  color: var(--accent);
+  font-weight: 700;
+  font-size: 17px;
+  opacity: 1;
+  transform: scale(1);
+  text-shadow: 0 0 20px color-mix(in srgb, var(--accent) 45%, transparent);
+}
+
+.lyr-empty {
+  display: grid;
+  place-content: center;
+  gap: 8px;
+  color: var(--text-dim);
+  font-size: 13px;
+  line-height: 1.8;
+  text-align: center;
+}
+.lyr-tip { font-size: 11px; opacity: 0.8; }
+.lyr-tip code, .lyr-empty code {
+  background: var(--card-hover);
+  padding: 1px 5px;
+  border-radius: 4px;
+  color: var(--text);
+}
+
+/* 歌词校准工具条 */
+.lyr-wrap {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1 1 auto;
+}
+.lyr-tools {
+  flex: none;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+  font-size: 11px;
+  color: var(--text-dim);
+}
+.lyr-tip-inline { opacity: 0.75; }
+.lyr-count {
+  color: var(--accent);
+  font-weight: 600;
+}
+.repo-note {
+  margin: -4px 0 10px;
+  font-size: 11px;
+  color: var(--text-dim);
+  opacity: 0.85;
+}
+.lyr-tool-btn {
+  appearance: none;
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--text);
+  font-size: 11px;
+  padding: 4px 10px;
+  border-radius: 99px;
+  cursor: pointer;
+  transition: background 0.2s ease, border-color 0.2s ease;
+}
+.lyr-tool-btn:hover {
+  background: var(--card-hover);
+  border-color: var(--accent);
+}
+.lyr-tool-btn.ghost { opacity: 0.75; }
+.lyr-line.fixed { position: relative; }
+.lyr-dot {
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  margin-right: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+  opacity: 0.7;
+  vertical-align: middle;
+}
+
+/* ---------- 律动条切换面板 ---------- */
+.viz-box {
+  position: relative;
+  display: grid;
+  grid-template-rows: 168px auto;
+  justify-items: center;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  max-width: 100%;
+  justify-self: center;
+  flex: none;
+}
+.viz-box > .viz { width: min(96vw, 640px); }
+
+.viz-switch {
+  border: 1px solid var(--border);
+  background: var(--card);
+  backdrop-filter: var(--blur);
+  padding: 5px 12px;
+  border-radius: 999px;
+  transition: background 0.18s, border-color 0.18s;
+}
+.viz-switch:hover { background: var(--card-hover); border-color: color-mix(in srgb, var(--accent) 40%, transparent); }
+
+.viz-backdrop {
+  position: fixed; inset: 0; z-index: 50;
+  background: color-mix(in srgb, var(--bg) 55%, transparent);
+  backdrop-filter: blur(2px);
+}
+
+.viz-panel {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 51;
+  width: min(94vw, 680px);
+  max-height: min(84dvh, 720px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 18px;
+  border-radius: 20px;
+  border: 1px solid var(--border);
+  background: color-mix(in srgb, var(--bg-soft) 96%, transparent);
+  backdrop-filter: var(--blur);
+  box-shadow: var(--shadow);
+  text-align: left;
+  animation: panelIn 0.18s ease;
+}
+.viz-panel::-webkit-scrollbar { width: 6px; }
+.viz-panel::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+@keyframes panelIn {
+  from { opacity: 0; transform: translate(-50%, calc(-50% + 10px)) scale(0.98); }
+}
+
+.viz-panel-head {
+  display: flex; align-items: baseline; gap: 10px;
+  margin-bottom: 12px;
+}
+.viz-panel-head strong { font-size: 14px; }
+.viz-panel-head span { font-size: 12px; color: var(--text-dim); }
+
+.viz-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: 10px;
+}
+
+.viz-option {
+  position: relative;
+  display: grid;
+  grid-template-rows: 62px auto auto;
+  justify-items: center;
+  gap: 4px;
+  padding: 8px 6px 10px;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  transition: border-color 0.18s, background 0.18s, transform 0.12s;
+  overflow: hidden;
+}
+.viz-option:hover { background: var(--card-hover); transform: translateY(-1px); }
+.viz-option.on {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, var(--card));
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent),
+              0 8px 24px color-mix(in srgb, var(--accent) 18%, transparent);
+}
+.viz-option > .viz {
+  grid-row: 1;
+  align-self: center;
+  overflow: hidden;
+  max-width: 100%;
+}
+
+.viz-option-no {
+  position: absolute;
+  top: 6px; left: 8px;
+  font-size: 10px;
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
+}
+.viz-option.on .viz-option-no { color: var(--accent); }
+
+.viz-option-3d {
+  position: absolute;
+  top: 5px; right: 6px;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: #06130f;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: linear-gradient(120deg, #ff6ec4, #7873f5);
+  box-shadow: 0 0 10px rgba(120, 115, 245, 0.6);
+}
+
+.viz-option .viz {
+  --viz-w: 100%;
+  width: 100%;
+  height: 62px;
+  margin: 10px 0 0;
+  mask-image: none;
+  -webkit-mask-image: none;
+  pointer-events: none;
+}
+.viz-option .viz-radial { width: 78px; height: 78px; transform: scale(0.5); }
+.viz-option .viz-radial-bar { height: 16px; margin-top: -8px; }
+.viz-option .viz-ring3d { transform: scale(0.5); }
+.viz-option .viz-ring3d::after {
+  width: 34px; height: 16px; margin: -8px 0 0 -17px;
+}
+.viz-option .viz-cube .viz-track { gap: 3px; }
+.viz-option .viz-tunnel .viz-track { gap: 3px; }
+.viz-option .viz-bar { max-width: 5px; }
+.viz-option .viz-dots .viz-bar { max-width: 9px; height: 9px; }
+.viz-option .viz-wave .viz-bar { height: 8px; }
+.viz-option .viz-dual .viz-track { gap: 4px 0; }
+.viz-option .viz-dual .viz-bar { height: 10px; }
+
+.viz-option-name {
+  font-size: 11px;
+  font-weight: 600;
+  margin-top: 2px;
+  white-space: nowrap;
+  letter-spacing: -0.02em;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.viz-option-hint { font-size: 10px; color: var(--text-dim); text-align: center; line-height: 1.4; }
+
+.viz-note {
+  margin: 12px 0 0;
+  font-size: 11px;
+  line-height: 1.7;
+  color: var(--text-dim);
+  border-left: 2px solid var(--accent);
+  padding-left: 10px;
+}
+
+
+/* ---------- 列表 ---------- */
+.section-head {
+  display: flex; align-items: baseline; gap: 10px;
+  margin: 0 0 12px;
+}
+.section-head h2 { margin: 0; font-size: 15px; letter-spacing: 0.04em; text-transform: uppercase; }
+.section-head span { color: var(--text-dim); font-size: 13px; }
+
+.list {
+  display: grid;
+  gap: 4px;
+  max-height: min(62vh, 620px);
+  overflow-y: auto;
+  padding-right: 4px;
+  scrollbar-width: thin;
+}
+.list::-webkit-scrollbar { width: 6px; }
+.list::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+.row {
+  display: grid;
+  grid-template-columns: 24px 44px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  border: 1px solid transparent;
+  background: transparent;
+  text-align: left;
+  transition: background 0.16s, border-color 0.16s;
+  width: 100%;
+}
+.row:hover { background: var(--card-hover); }
+.row.active {
+  background: var(--card);
+  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+}
+.row-idx { color: var(--text-dim); font-size: 12px; font-variant-numeric: tabular-nums; text-align: center; }
+.row.active .row-idx { color: var(--accent); }
+
+.row-thumb {
+  width: 44px; height: 44px; border-radius: 8px; overflow: hidden;
+  background: var(--bg-soft); display: grid; place-items: center;
+  font-size: 13px; font-weight: 700; color: var(--text-dim);
+}
+.row-thumb img { width: 100%; height: 100%; object-fit: cover; }
+
+.row-text { min-width: 0; }
+.row-title {
+  display: block;
+  font-size: 14px; font-weight: 600;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.row.active .row-title { color: var(--accent); }
+.row-meta {
+  display: block;
+  font-size: 12px; color: var(--text-dim); margin-top: 2px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.row-dur { font-size: 12px; color: var(--text-dim); font-variant-numeric: tabular-nums; }
+
+.empty {
+  display: grid; place-items: center; gap: 10px;
+  padding: 46px 20px;
+  border: 1px dashed var(--border);
+  border-radius: 16px;
+  color: var(--text-dim);
+  text-align: center;
+  font-size: 14px;
+  line-height: 1.8;
+}
+.empty code {
+  background: var(--card); padding: 2px 7px; border-radius: 6px;
+  color: var(--text); font-size: 13px;
+}
+
+/* ---------- 底部播放条 ---------- */
+/* 必须是「底部一条」，不能盖住内容：
+   底边不贴视口底部，而是按 --player-h 预留高度上移，
+   否则歌词区滚到底时会被挡住。 */
+.player {
+  position: fixed;
+  left: 0;
+  right: 0;
+  /* 底边预留 12px，内部再留一层间距 */
+  bottom: max(12px, env(safe-area-inset-bottom));
+  z-index: 20;
+  padding: 0 clamp(10px, 3vw, 36px);
+  /* 播放条只在自身那一行接收点击，空白区域不拦截，避免盖住歌词 */
+  pointer-events: none;
+}
+.player-inner { pointer-events: auto; }
+.player-inner {
+  max-width: 1180px;
+  margin: 0 auto;
+  background: color-mix(in srgb, var(--bg-soft) 78%, transparent);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  box-shadow: var(--shadow);
+  backdrop-filter: var(--blur);
+  padding: 12px 16px 10px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px 18px;
+  align-items: center;
+}
+
+@media (min-width: 900px) {
+  .player-inner { grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.5fr) minmax(0, 0.9fr); }
+  .player-right { justify-content: flex-end; }
+}
+
+.player-now {
+  display: flex; align-items: center; gap: 12px; min-width: 0;
+}
+.player-thumb {
+  width: 46px; height: 46px; border-radius: 10px; overflow: hidden; flex: none;
+  background: var(--bg); display: grid; place-items: center; font-weight: 700; color: var(--text-dim);
+}
+.player-thumb img { width: 100%; height: 100%; object-fit: cover; }
+.player-title { font-size: 14px; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.player-artist { font-size: 12px; color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.player-center { display: grid; gap: 4px; }
+
+.controls {
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+}
+.ctrl {
+  background: transparent; border: 0;
+  width: 38px; height: 38px; border-radius: 999px;
+  display: grid; place-items: center;
+  color: var(--text);
+  transition: background 0.16s, transform 0.12s, color 0.16s;
+}
+.ctrl:hover { background: var(--card-hover); }
+.ctrl:active { transform: scale(0.92); }
+.ctrl.on { color: var(--accent); }
+.ctrl.play {
+  width: 48px; height: 48px;
+  background: var(--accent);
+  color: var(--accent-contrast);
+  box-shadow: 0 8px 22px color-mix(in srgb, var(--accent) 42%, transparent);
+}
+.ctrl.play:hover { filter: brightness(1.06); background: var(--accent); }
+.ctrl:disabled { opacity: 0.35; cursor: not-allowed; }
+
+.progress-row {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 10px; align-items: center;
+  font-size: 11px; color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+input[type="range"] {
+  -webkit-appearance: none; appearance: none;
+  width: 100%; height: 18px; background: transparent; cursor: pointer;
+}
+input[type="range"]::-webkit-slider-runnable-track {
+  height: 4px; border-radius: 2px;
+  background: linear-gradient(
+    to right,
+    var(--accent) 0 var(--pct, 0%),
+    var(--border) var(--pct, 0%) 100%
+  );
+}
+input[type="range"]::-moz-range-track { height: 4px; border-radius: 2px; background: var(--border); }
+input[type="range"]::-moz-range-progress { height: 4px; border-radius: 2px; background: var(--accent); }
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none;
+  width: 12px; height: 12px; border-radius: 50%;
+  background: var(--text); margin-top: -4px;
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 0%, transparent);
+  transition: box-shadow 0.16s;
+}
+input[type="range"]:hover::-webkit-slider-thumb {
+  box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent) 25%, transparent);
+}
+input[type="range"]::-moz-range-thumb {
+  width: 12px; height: 12px; border: 0; border-radius: 50%; background: var(--text);
+}
+
+.player-right { display: flex; align-items: center; gap: 6px; justify-content: flex-start; }
+.volume { display: flex; align-items: center; gap: 8px; width: 130px; }
+
+.toast {
+  position: fixed; left: 50%; bottom: 132px; transform: translateX(-50%);
+  background: var(--bg-soft); border: 1px solid var(--border);
+  padding: 9px 16px; border-radius: 999px; font-size: 13px;
+  box-shadow: var(--shadow); z-index: 30;
+  animation: pop 0.2s ease;
+}
+@keyframes pop { from { opacity: 0; transform: translate(-50%, 8px); } }
+
+@media (max-width: 640px) {
+  .volume { display: none; }
+  .player-inner { padding: 10px 12px calc(8px); }
+  /* 窄屏收紧垂直间距，给歌词留空间 */
+  .main { gap: 18px; }
+  .cover-wrap { width: min(116px, 34vw); }
+  .stage { gap: 12px; }
+  .stage .viz { height: 140px; }
+  .viz-box { grid-template-rows: 140px auto; }
+  .lyr { padding: 44px 8px; }
+  .lyr-line { font-size: 14px; }
+  .lyr-line.on { font-size: 15.5px; }
+}

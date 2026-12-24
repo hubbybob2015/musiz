@@ -1,0 +1,9 @@
+{
+  "title": "如果风还记得",
+  "artist": "hw bap",
+  "album": "ACE Music",
+  "src": "https://acemusic.ai/data/so_ce844f106ac94a3dafd93b16.mp3?s=gbepq33m6tzj",
+  "cover": "https://acemusic.ai/data/so_ce844f106ac94a3dafd93b16-cover.jpg?v=1797306607262&s=gbepq33m6tzj",
+  "duration": 268,
+  "lyrics": "[00:00.00]如果风还记得"
+}
