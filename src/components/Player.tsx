@@ -10,6 +10,8 @@ import { parseLyrics, spreadLyrics } from "@/lib/lyrics";
 import Icon from "./Icon";
 import Visualizer, { VISUALS, type VisualId } from "./Visualizer";
 import LyricsPanel from "./LyricsPanel";
+import CategorySheet from "./CategorySheet";
+import { ALL_ID, categoryOf } from "@/lib/categories";
 
 type Mode = "off" | "all" | "one";
 
@@ -25,10 +27,12 @@ export default function Player({
   // 部署后在仓库里新增的歌曲（构建时没扫到），运行时从索引 / GitHub 补进来
   const [songs, setSongs] = useState<SongWithSources[]>(initialSongs);
   const [repoNote, setRepoNote] = useState("");
+  const [extraDirs, setExtraDirs] = useState<string[]>([]);
   useEffect(() => {
     let cancelled = false;
-    discoverSongs(repoUrl, branch, initialSongs).then(({ songs: merged, added, note }) => {
+    discoverSongs(repoUrl, branch, initialSongs).then(({ songs: merged, added, categories, note }) => {
       if (cancelled) return;
+      if (categories.length) setExtraDirs(categories);
       if (added > 0) {
         setSongs(merged);
         setRepoNote(`已自动加载 ${added} 首新歌（无需重新编译）`);
@@ -82,18 +86,73 @@ export default function Player({
 
   const current = index >= 0 ? songs[index] : undefined;
 
+  /* ---------- 歌单（勾选） ---------- */
+  // 勾选结果只存本机浏览器；一首都没勾时退化为「全部歌曲」，保证打开就能播
+  const [picked, setPicked] = useState<string[]>([]);
+  const [pickedLoaded, setPickedLoaded] = useState(false);
+  const [sheetOpen, setSheetOpen] = useState(false);
+
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem("musiz.picked");
+      const arr = raw ? JSON.parse(raw) : null;
+      setPicked(Array.isArray(arr) ? arr.filter((x) => typeof x === "string") : []);
+    } catch {
+      setPicked([]);
+    }
+    setPickedLoaded(true);
+  }, []);
+
+  useEffect(() => {
+    if (!pickedLoaded) return;
+    try {
+      localStorage.setItem("musiz.picked", JSON.stringify(picked));
+    } catch {}
+  }, [picked, pickedLoaded]);
+
+  // 播放队列：勾选过的歌（按全部歌曲中的顺序），空则用全部歌曲
+  const queue = useMemo(() => {
+    if (!picked.length) return songs;
+    const set = new Set(picked);
+    return songs.filter((s) => set.has(s.id));
+  }, [songs, picked]);
+
+  // 主页面列表 = 队列 + 搜索过滤；i 是在 songs 里的下标（播放要用）
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return songs.map((s, i) => ({ s, i }));
-    return songs
-      .map((s, i) => ({ s, i }))
+    return queue
+      .map((s) => ({ s, i: songs.indexOf(s) }))
       .filter(
         ({ s }) =>
+          !q ||
           s.title.toLowerCase().includes(q) ||
           s.artist.toLowerCase().includes(q) ||
           s.album.toLowerCase().includes(q)
       );
-  }, [songs, query]);
+  }, [queue, songs, query]);
+
+  const togglePick = useCallback((id: string) => {
+    setPicked((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+  }, []);
+
+  const pickAllIn = useCallback(
+    (categoryId: string, on: boolean) => {
+      const ids = songs
+        .filter((s) => categoryId === ALL_ID || categoryOf(s) === categoryId)
+        .map((s) => s.id);
+      setPicked((prev) => {
+        const set = new Set(prev);
+        for (const id of ids) (on ? set.add(id) : set.delete(id));
+        return [...set];
+      });
+    },
+    [songs]
+  );
+
+  const clearCategory = useCallback(
+    (categoryId: string) => pickAllIn(categoryId, false),
+    [pickAllIn]
+  );
 
   /* ---------- 主题 ---------- */
   useEffect(() => {
@@ -128,20 +187,22 @@ export default function Player({
   /* ---------- 播放控制 ---------- */
   const pickNext = useCallback(
     (from: number, dir: 1 | -1, auto = false) => {
-      if (songs.length === 0) return -1;
-      if (songs.length === 1) return auto && mode === "one" ? from : -1;
+      const n = queue.length;
+      if (n === 0) return -1;
+      const at = queue.indexOf(songs[from]);
+      if (n === 1) return auto && mode === "one" ? from : -1;
       if (auto && mode === "one") return from;
       if (shuffle) {
-        let n = from;
-        while (n === from && songs.length > 1) n = Math.floor(Math.random() * songs.length);
-        return n;
+        let k = at;
+        while (k === at && n > 1) k = Math.floor(Math.random() * n);
+        return songs.indexOf(queue[k]);
       }
-      let n = from + dir;
-      if (n >= songs.length) n = 0;
-      if (n < 0) n = songs.length - 1;
-      return n;
+      let k = (at < 0 ? 0 : at) + dir;
+      if (k >= n) k = 0;
+      if (k < 0) k = n - 1;
+      return songs.indexOf(queue[k]);
     },
-    [songs.length, mode, shuffle]
+    [queue, songs, mode, shuffle]
   );
 
   const playAt = useCallback(
@@ -413,7 +474,7 @@ export default function Player({
       if (tag === "INPUT" || tag === "TEXTAREA") return;
       if (e.code === "Space") {
         e.preventDefault();
-        if (!current && songs.length) playAt(0);
+        if (!current && queue.length) playAt(songs.indexOf(queue[0]));
         else setPlaying((p) => !p);
       } else if (e.code === "ArrowRight" && e.shiftKey) {
         playAt(pickNext(index, 1));
@@ -432,7 +493,7 @@ export default function Player({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [current, index, songs.length, playAt, pickNext, visual, flash]);
+  }, [current, index, songs, queue, playAt, pickNext, visual, flash]);
 
   if (songs.length === 0) {
     return (
@@ -499,6 +560,16 @@ export default function Player({
               aria-label="搜索"
             />
           </label>
+          <button
+            className={`category-btn ${picked.length ? "has-pick" : ""}`}
+            onClick={() => setSheetOpen(true)}
+            title="打开歌曲分类"
+            aria-label="歌曲分类"
+          >
+            <Icon name="list" size={17} />
+            <span className="category-btn-text">歌曲分类</span>
+            {picked.length > 0 && <span className="category-badge">{picked.length}</span>}
+          </button>
           <ThemeButton theme={theme} onToggle={() => setTheme(theme === "dark" ? "light" : "dark")} />
         </header>
 
@@ -601,16 +672,41 @@ export default function Player({
 
           <section>
             <div className="section-head">
-              <h2>{query.trim() ? "搜索结果" : "全部歌曲"}</h2>
-              <span>{filtered.length} 首</span>
+              <h2>{query.trim() ? "搜索结果" : "歌单"}</h2>
+              <span>
+                {query.trim()
+                  ? `${filtered.length} 首`
+                  : picked.length
+                    ? `已选 ${picked.length} 首`
+                    : `全部 ${songs.length} 首`}
+              </span>
+              {!query.trim() && picked.length > 0 && (
+                <button className="section-link" onClick={() => setPicked([])}>
+                  清空
+                </button>
+              )}
+              <button className="section-link" onClick={() => setSheetOpen(true)}>
+                分类
+              </button>
             </div>
             {repoNote && <div className="repo-note">{repoNote}</div>}
 
             {filtered.length === 0 ? (
-              <div className="empty">没有匹配 “{query}” 的歌曲</div>
+              query.trim() ? (
+                <div className="empty">没有匹配 “{query}” 的歌曲</div>
+              ) : (
+                <div className="empty">
+                  <Icon name="music" size={26} />
+                  <div>
+                    歌单里还没有歌
+                    <br />
+                    点「歌曲分类」去勾选想听的歌
+                  </div>
+                </div>
+              )
             ) : (
               <div className="list">
-                {filtered.map(({ s, i }) => {
+                {filtered.map(({ s, i }, pos) => {
                   const active = i === index;
                   return (
                     <button
@@ -622,7 +718,7 @@ export default function Player({
                       }}
                       title={`${s.artist} - ${s.title}`}
                     >
-                      <span className="row-idx">{active && playing ? "▮▮" : i + 1}</span>
+                      <span className="row-idx">{active && playing ? "▮▮" : pos + 1}</span>
                       <span className="row-thumb">
                         {s.cover ? (
                           // eslint-disable-next-line @next/next/no-img-element
@@ -678,7 +774,7 @@ export default function Player({
               <button
                 className="ctrl"
                 onClick={() => playAt(pickNext(index, -1))}
-                disabled={!songs.length}
+                disabled={!queue.length}
                 title="上一首"
               >
                 <Icon name="prev" size={19} />
@@ -686,7 +782,7 @@ export default function Player({
               <button
                 className="ctrl play"
                 onClick={() => {
-                  if (!current) playAt(0);
+                  if (!current) playAt(queue.length ? songs.indexOf(queue[0]) : 0);
                   else setPlaying((p) => !p);
                 }}
                 title={playing ? "暂停" : "播放"}
@@ -697,7 +793,7 @@ export default function Player({
               <button
                 className="ctrl"
                 onClick={() => playAt(pickNext(index, 1))}
-                disabled={!songs.length}
+                disabled={!queue.length}
                 title="下一首"
               >
                 <Icon name="next" size={19} />
@@ -770,6 +866,18 @@ export default function Player({
       </div>
 
       {toast && <div className="toast">{toast}</div>}
+
+      {sheetOpen && (
+        <CategorySheet
+          songs={songs}
+          picked={picked}
+          extraDirs={extraDirs}
+          onToggle={togglePick}
+          onPickAll={pickAllIn}
+          onClearCategory={clearCategory}
+          onClose={() => setSheetOpen(false)}
+        />
+      )}
 
       <audio
         ref={audioRef}

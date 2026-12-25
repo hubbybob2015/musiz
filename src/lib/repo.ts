@@ -65,6 +65,7 @@ export function songsFromDir(
       title: parsed.title,
       artist: parsed.artist,
       album: dirRel,
+      category: dirRel.split("/")[0],
       cover: cover ? `/audio/${encodePath(dir + cover)}` : null,
       lyrics: lrc || txt ? `/audio/${encodePath(dir + (lrc ?? txt)!)}` : null,
       lyricsText: null,
@@ -144,20 +145,26 @@ export type DiscoverResult = {
   added: number;
   /** 来源说明：index / github / 空 */
   from: "index" | "github" | "";
+  /** 索引里记录的 audio 子目录（可能暂时没歌） */
+  categories: string[];
   note: string;
 };
 
 /** 线上运行时索引：public/audio/songs.index.json（npm run scan 生成） */
-async function fetchRuntimeIndex(): Promise<SongWithSources[]> {
+async function fetchRuntimeIndex(): Promise<{ songs: SongWithSources[]; categories: string[] }> {
   try {
     // 加时间戳参数，避免 CDN 缓存住旧索引：新歌加进来后刷新就能看到
     const res = await fetch(`/audio/songs.index.json?t=${Date.now()}`, { cache: "no-store" });
-    if (!res.ok) return [];
+    if (!res.ok) return { songs: [], categories: [] };
     const data = await res.json();
     const list = Array.isArray(data?.songs) ? data.songs : Array.isArray(data) ? data : [];
-    return list.filter((s: Song) => s && typeof s.src === "string") as SongWithSources[];
+    const cats = Array.isArray(data?.categories) ? data.categories.filter((c: unknown) => typeof c === "string") : [];
+    return {
+      songs: list.filter((s: Song) => s && typeof s.src === "string") as SongWithSources[],
+      categories: cats,
+    };
   } catch {
-    return [];
+    return { songs: [], categories: [] };
   }
 }
 
@@ -195,12 +202,20 @@ export async function discoverSongs(
   let from: DiscoverResult["from"] = "";
   let note = "";
 
-  const indexed = await fetchRuntimeIndex();
+  const runtime = await fetchRuntimeIndex();
+  const indexed = runtime.songs;
+  // 索引里记录的目录（含暂时没歌的），用于让分类标签先出现
+  const dirs = new Set<string>(runtime.categories);
+
   if (indexed.length) {
     const merged = mergeSongs(songs, indexed);
     if (merged !== songs) {
       songs = merged;
       from = "index";
+    }
+    for (const s of indexed) {
+      const c = typeof s.category === "string" ? s.category : "";
+      if (c) dirs.add(c);
     }
   }
 
@@ -213,5 +228,11 @@ export async function discoverSongs(
     note = treeNote;
   }
 
-  return { songs, added: songs.length - initial.length, from, note };
+  return {
+    songs,
+    added: songs.length - initial.length,
+    from,
+    categories: [...dirs],
+    note,
+  };
 }

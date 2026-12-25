@@ -90,11 +90,13 @@ function parseName(rel) {
   const parts = rel.slice(0, -ext.length).split("/");
   const fileName = parts.pop();
   const album = parts.length ? parts[parts.length - 1] : "";
+  // 分类 = public/audio 下的第一层子目录名（audio/娃娃/xxx.mp3 -> 娃娃）
+  const category = parts.length ? parts[0] : "";
   const sep = fileName.split(/\s+-\s+/);
   if (sep.length >= 2) {
-    return { artist: sep[0].trim(), title: sep.slice(1).join(" - ").trim(), album };
+    return { artist: sep[0].trim(), title: sep.slice(1).join(" - ").trim(), album, category };
   }
-  return { artist: "未知歌手", title: fileName.trim(), album };
+  return { artist: "未知歌手", title: fileName.trim(), album, category };
 }
 
 const stripExt = (p) => p.replace(/\.[^./]+$/, "");
@@ -222,6 +224,7 @@ function main() {
       title: m.title || parsed.title,
       artist: m.artist || parsed.artist,
       album: m.album || parsed.album || "",
+      category: parsed.category,
       cover: m.cover || sidecar(base, ".jpg") || sidecar(base, ".png") || sidecar(base, ".webp"),
       lyrics,
       lyricsText,
@@ -249,6 +252,7 @@ function main() {
       title: link.title || parsed.title,
       artist: link.artist || "未知歌手",
       album: link.album || parsed.album || "",
+      category: parsed.category,
       cover: link.cover || null,
       lyrics,
       lyricsText,
@@ -281,8 +285,15 @@ export default songs;
 
   // 运行时索引：页面加载时直接读它，部署后在仓库里新加的歌也能凭它/目录列表被发现。
   // 不写 lyricsText（体积大且会过期），歌词一律按同名 .lrc / .txt 现拉。
+  // categories 记录 audio 下所有子目录（哪怕暂时没歌），这样分类标签建好就能看到。
+  const categoryDirs = fs
+    .readdirSync(AUDIO_DIR, { withFileTypes: true })
+    .filter((d) => d.isDirectory() && !d.name.startsWith("."))
+    .map((d) => d.name)
+    .sort((a, b) => a.localeCompare(b, "zh-Hans-CN"));
   const index = {
     generatedAt: new Date().toISOString(),
+    categories: categoryDirs,
     songs: songs.map((s) => ({ ...s, lyricsText: null })),
   };
   fs.writeFileSync(path.join(AUDIO_DIR, "songs.index.json"), JSON.stringify(index, null, 2), "utf8");

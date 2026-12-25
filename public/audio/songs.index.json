@@ -1,5 +1,8 @@
 {
-  "generatedAt": "2026-12-24T12:10:22.959Z",
+  "generatedAt": "2026-12-25T01:24:35.440Z",
+  "categories": [
+    "娃娃"
+  ],
   "songs": [
     {
       "id": "半生风月",
@@ -9,6 +12,7 @@
       "title": "半生风月",
       "artist": "未知歌手",
       "album": "",
+      "category": "",
       "cover": null,
       "lyrics": "/audio/半生风月.lrc",
       "lyricsText": null,
@@ -23,6 +27,7 @@
       "title": "如果风还记得",
       "artist": "hw bap",
       "album": "ACE Music",
+      "category": "",
       "cover": "https://acemusic.ai/data/so_ce844f106ac94a3dafd93b16-cover.jpg?v=1797306607262&s=gbepq33m6tzj",
       "lyrics": null,
       "lyricsText": null,

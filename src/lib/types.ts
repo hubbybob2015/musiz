@@ -10,6 +10,8 @@ export type Song = {
   title: string;
   artist: string;
   album: string;
+  /** 分类目录名（public/audio 下的第一层子目录，如「娃娃」）；根目录为空串 */
+  category?: string;
   cover: string | null;
   /** 歌词文件地址（.lrc / .txt 或网址），需前端拉取 */
   lyrics: string | null;
